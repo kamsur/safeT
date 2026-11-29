@@ -148,7 +148,7 @@ Any argument supported by `packaging\build_bundle.ps1` can also be passed direct
 - `-SkipMfa`: Skips packing the Conda MFA environment (`mfa_env.tar`).
 - `-SkipFfmpeg`: Skips locating and bundling `ffmpeg/` (`ffmpeg.exe`, `ffprobe.exe`, DLLs).
 - `-SkipVlc`: Skips locating and bundling `vlc/` (`libvlc.dll`, `libvlccore.dll`, `plugins/`).
-- `-SkipCsv`: Skips re-copying `landmark_identification_ground_truth.csv` and `landmark_identification_phoneme_mapping.csv`.
+- `-SkipCsv`: Skips re-copying `landmark_identification_ground_truth.csv`, `landmark_identification_phoneme_mapping.csv`, and the landmark info CSV (`-LandmarkInfoFile`).
 - `-SkipPiperModels`: Skips re-copying the Piper TTS `.onnx` and `.onnx.json` voice models (`en_GB-alan-medium.onnx*`, `en_GB-alba-medium.onnx*`).
 - `-SkipMfaModels`: Skips re-copying `pretrained_models/` (`english_mfa.zip` and `english_uk_mfa.dict`).
 - `-SkipHfTorchModels`: Skips running `packaging/prefetch_models.py` (`model_cache/` with WhisperX, `wav2vec2`, and KittenTTS).
@@ -163,6 +163,7 @@ Any argument supported by `packaging\build_bundle.ps1` can also be passed direct
 - `-Conda <path>`: Path to `conda.exe` if not in standard locations or `PATH`.
 - `-VlcDir <path>`: Path to the 64-bit VLC installation directory containing `libvlc.dll`.
 - `-FfmpegExe <path>`: Path to `ffmpeg.exe`.
+- `-LandmarkInfoFile <path>`: Path to a `.csv` landmark info file to include in the bundle and zip (CSV only; default: `landmark_identification_mod.csv`).
 
 **Examples:**
 ```bash

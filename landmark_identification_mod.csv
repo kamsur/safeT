@@ -1,10 +1,10 @@
 ﻿Sentence,Word,Vowel,No. of Targets,DefaultTarget1 (% of total vowel duration),DefaultTarget1Start (% of total vowel duration),DefaultTarget1End (% of total vowel duration),FormantTarget1,DefaultTarget2 (% of total vowel duration),DefaultTarget2Start (% of total vowel duration),DefaultTarget2End (% of total vowel duration),FormantTarget2,Comment
-Pete will keep at the peak.,Pete,iː,2,15,5,20,min_2,85,80,90,max_2,Target2 and Formant2 only applies for diphthongs
-Pete will keep at the peak.,keep,iː,2,15,5,20,min_2,85,80,90,max_2,Default target selection is determined by Vowel and Word
-Pete will keep at the peak.,peak,iː,2,15,5,20,min_2,85,80,90,max_2,Default formant setting is predominantly determined by the vowel
-Kit adeptly hid the baby’s bib.,Kit,ɪ,2,50,20,80,max_2/mid,,,Consider enabling overwriting formant settings and target selection at the same step
-Kit adeptly hid the baby’s bib.,hid,ɪ,2,50,20,80,max_2/mid,,,"Consider manual entering of values as with some targets, it may not be possible to get an accurate reading for F1 and F2 simultaneously"
-Kit adeptly hid the baby’s bib.,bib,ɪ,2,50,20,80,max_2/mid,,,See attached reference figure
+Pete will keep at the peak.,Pete,iː,2,15,5,20,min_2,85,80,90,max_2,
+Pete will keep at the peak.,keep,iː,2,15,5,20,min_2,85,80,90,max_2,
+Pete will keep at the peak.,peak,iː,2,15,5,20,min_2,85,80,90,max_2,
+Kit adeptly hid the baby’s bib.,Kit,ɪ,2,50,20,80,max_2/mid,,,
+Kit adeptly hid the baby’s bib.,hid,ɪ,2,50,20,80,max_2/mid,,,
+Kit adeptly hid the baby’s bib.,bib,ɪ,2,50,20,80,max_2/mid,,,
 Ted found a spider that was dead under the bed.,Ted,e,1,50,20,80,mid,,,
 Ted found a spider that was dead under the bed.,dead,e,1,50,20,80,mid,,,
 Ted found a spider that was dead under the bed.,bed,e,1,50,20,80,mid,,,

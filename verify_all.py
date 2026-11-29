@@ -109,9 +109,24 @@ def _configure_bundle_env(bundle_dir: str) -> None:
     os.environ.setdefault("TORCH_FORCE_NO_WEIGHTS_ONLY_LOAD", "1")
 
 
-def check_required_files(root_dir: str, is_bundle: bool) -> str:
+DEFAULT_LANDMARK_INFO_FILE = "landmark_identification_mod.csv"
+
+
+def check_required_files(
+    root_dir: str,
+    is_bundle: bool,
+    landmark_info_file: str = DEFAULT_LANDMARK_INFO_FILE,
+) -> str:
+    if not landmark_info_file or os.path.splitext(landmark_info_file)[1].lower() != ".csv":
+        raise ValueError(f"Landmark info file must be a .csv file: {landmark_info_file!r}")
+    landmark_info_name = os.path.basename(landmark_info_file)
+
+    required_files = list(REQUIRED_FILES)
+    if landmark_info_name not in required_files:
+        required_files.append(landmark_info_name)
+
     missing = []
-    for rel in REQUIRED_FILES:
+    for rel in required_files:
         full = os.path.join(root_dir, rel)
         if not os.path.exists(full):
             missing.append(rel)
@@ -140,13 +155,14 @@ def check_required_files(root_dir: str, is_bundle: bool) -> str:
 
     gt_df = pd.read_csv(os.path.join(root_dir, "landmark_identification_ground_truth.csv"))
     pm_df = pd.read_csv(os.path.join(root_dir, "landmark_identification_phoneme_mapping.csv"))
-    if gt_df.empty or pm_df.empty:
+    li_df = pd.read_csv(os.path.join(root_dir, landmark_info_name))
+    if gt_df.empty or pm_df.empty or li_df.empty:
         raise RuntimeError("One or more landmark CSV files are empty.")
 
     return (
-        f"{len(REQUIRED_FILES)} core files OK"
+        f"{len(required_files)} core files OK"
         + (f", {len(BUNDLE_REQUIRED_ITEMS)} bundle items OK" if is_bundle else "")
-        + f" (GT rows={len(gt_df)}, phoneme mappings={len(pm_df)})"
+        + f" (GT rows={len(gt_df)}, phoneme mappings={len(pm_df)}, {landmark_info_name} rows={len(li_df)})"
     )
 
 
@@ -423,6 +439,7 @@ def run_verification(
     bundle_dir: str | None = None,
     mfa_env_name: str = "mfa_env1",
     skip_mfa_align: bool = False,
+    landmark_info_file: str = DEFAULT_LANDMARK_INFO_FILE,
 ) -> int:
     is_bundle = bool(bundle_dir) or getattr(sys, "frozen", False)
     if bundle_dir:
@@ -446,7 +463,11 @@ def run_verification(
         sample_wav_holder = [None]
 
         def _step_files() -> str:
-            return check_required_files(root_dir, is_bundle=is_bundle)
+            return check_required_files(
+                root_dir,
+                is_bundle=is_bundle,
+                landmark_info_file=landmark_info_file,
+            )
 
         def _step_ffmpeg() -> str:
             return check_ffmpeg(temp_dir)
@@ -543,11 +564,20 @@ def main(argv: list[str] | None = None) -> int:
         action="store_true",
         help="Only check MFA environment availability without running a full alignment.",
     )
+    parser.add_argument(
+        "--landmark-info-file",
+        default=DEFAULT_LANDMARK_INFO_FILE,
+        help=(
+            "Filename (or path) of the bundled landmark info CSV to verify "
+            f"(default: {DEFAULT_LANDMARK_INFO_FILE})."
+        ),
+    )
     args = parser.parse_args(argv)
     return run_verification(
         bundle_dir=args.bundle,
         mfa_env_name=args.mfa_env,
         skip_mfa_align=args.skip_mfa_align,
+        landmark_info_file=args.landmark_info_file,
     )
 
 

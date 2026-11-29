@@ -30,6 +30,7 @@ param(
     [string]$VlcDir = "",
     [string]$FfmpegExe = "",
     [string]$CondaPackExtraArgs = "",
+    [string]$LandmarkInfoFile = "landmark_identification_mod.csv",
     [switch]$SkipPyInstaller,
     [switch]$SkipMfa,
     [switch]$SkipFfmpeg,
@@ -127,6 +128,20 @@ $csvFiles = @(
     "landmark_identification_ground_truth.csv",
     "landmark_identification_phoneme_mapping.csv"
 )
+if ([string]::IsNullOrWhiteSpace($LandmarkInfoFile)) {
+    Fail "LandmarkInfoFile cannot be empty. Provide a .csv file path."
+}
+if ([System.IO.Path]::GetExtension($LandmarkInfoFile) -ine ".csv") {
+    Fail "LandmarkInfoFile must be a .csv file: $LandmarkInfoFile"
+}
+$landmarkInfoFileName = Split-Path -Leaf $LandmarkInfoFile
+$landmarkInfoSource = $null
+if (-not $SkipCsv) {
+    if (-not (Test-Path $LandmarkInfoFile -PathType Leaf)) {
+        Fail "Required landmark info CSV file missing: $LandmarkInfoFile"
+    }
+    $landmarkInfoSource = (Resolve-Path $LandmarkInfoFile).Path
+}
 $piperModelFiles = @(
     "en_GB-alan-medium.onnx", "en_GB-alan-medium.onnx.json",
     "en_GB-alba-medium.onnx", "en_GB-alba-medium.onnx.json"
@@ -149,7 +164,7 @@ if ($SkipPyInstaller) { $skippedExpectedInDist += "SAFE-T.exe" }
 if ($SkipMfa) { $skippedExpectedInDist += "mfa_env.tar" }
 if ($SkipFfmpeg) { $skippedExpectedInDist += "ffmpeg\ffmpeg.exe" }
 if ($SkipVlc) { $skippedExpectedInDist += @("vlc\libvlc.dll", "vlc\libvlccore.dll", "vlc\plugins") }
-if ($SkipCsv) { $skippedExpectedInDist += $csvFiles }
+if ($SkipCsv) { $skippedExpectedInDist += $csvFiles + @($landmarkInfoFileName) }
 if ($SkipPiperModels) { $skippedExpectedInDist += $piperModelFiles }
 if ($SkipMfaModels) { $skippedExpectedInDist += $mfaModelFiles }
 if ($SkipHfTorchModels) { $skippedExpectedInDist += "model_cache\.complete" }
@@ -165,6 +180,7 @@ Write-Host "Python : $Python"
 Write-Host "Conda  : $(if ($SkipMfa) { '(skipped)' } else { $Conda })"
 Write-Host "VLC    : $(if ($SkipVlc) { '(skipped)' } else { $VlcDir })"
 Write-Host "FFmpeg : $(if ($SkipFfmpeg) { '(skipped)' } else { $FfmpegExe })"
+Write-Host "Landmark Info CSV : $(if ($SkipCsv) { "(skipped; expecting $landmarkInfoFileName)" } else { $landmarkInfoSource })"
 
 # ---------------------------------------------------------------- PyInstaller
 if (-not $SkipPyInstaller) {
@@ -178,7 +194,7 @@ if (-not $SkipPyInstaller) {
     if ($SkipMfa) { $preserveItems += "mfa_env.tar" }
     if ($SkipFfmpeg) { $preserveItems += "ffmpeg" }
     if ($SkipVlc) { $preserveItems += "vlc" }
-    if ($SkipCsv) { $preserveItems += $csvFiles }
+    if ($SkipCsv) { $preserveItems += $csvFiles + @($landmarkInfoFileName) }
     if ($SkipPiperModels) { $preserveItems += $piperModelFiles }
     if ($SkipMfaModels) { $preserveItems += "pretrained_models" }
 
@@ -213,6 +229,9 @@ foreach ($f in $dataFiles) {
     $target = Join-Path $Dist $f
     New-Item -ItemType Directory -Force (Split-Path -Parent $target) | Out-Null
     Copy-Item $f $target -Force
+}
+if (-not $SkipCsv) {
+    Copy-Item $landmarkInfoSource (Join-Path $Dist $landmarkInfoFileName) -Force
 }
 Copy-Item "packaging\README_DISTRIBUTION.md" (Join-Path $Dist "README.md") -Force
 
@@ -265,7 +284,7 @@ if (-not $SkipHfTorchModels) {
 
 # ---------------------------------------------------------------- verify bundle completeness
 Step "Verifying bundle contents in $Dist"
-$allBundleRequired = @("SAFE-T.exe", "README.md", "mfa_env.tar", "ffmpeg\ffmpeg.exe", "vlc\libvlc.dll", "vlc\libvlccore.dll", "vlc\plugins", "model_cache\.complete") + $coreDataFiles + $csvFiles + $piperModelFiles + $mfaModelFiles
+$allBundleRequired = @("SAFE-T.exe", "README.md", "mfa_env.tar", "ffmpeg\ffmpeg.exe", "vlc\libvlc.dll", "vlc\libvlccore.dll", "vlc\plugins", "model_cache\.complete") + $coreDataFiles + $csvFiles + @($landmarkInfoFileName) + $piperModelFiles + $mfaModelFiles
 foreach ($rel in $allBundleRequired) {
     $full = Join-Path $Dist $rel
     if (-not (Test-Path $full)) {
@@ -276,7 +295,7 @@ Write-Host "All $($allBundleRequired.Count) required bundle items verified prese
 
 if ($Verify) {
     Step "Running functional verification suite on bundle"
-    Invoke-Checked $Python @("verify_all.py", "--bundle", $Dist)
+    Invoke-Checked $Python @("verify_all.py", "--bundle", $Dist, "--landmark-info-file", $landmarkInfoFileName)
 }
 
 Step "Bundle ready: $Dist"
