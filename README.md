@@ -1,5 +1,5 @@
 # SAFE-T
-Semi-automatic formant recognition tool
+Semi-automatic formant evaluation tool
 
 ## Operating System
 Tested on Windows 11.

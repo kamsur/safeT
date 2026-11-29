@@ -1,6 +1,6 @@
 # SAFE-T — Standalone Distribution
 
-This package contains a ready-to-run copy of **SAFE-T** (Semi-automatic formant recognition tool) for Windows 11 (64-bit).
+This package contains a ready-to-run copy of **SAFE-T** (Semi-automatic formant evaluation tool) for Windows 11 (64-bit).
 
 Everything required by the application is already bundled inside this folder:
 - Python runtime & GUI (`SAFE-T.exe`, `_internal\`)
