@@ -143,12 +143,14 @@ Do NOT cancel the build process when intermediate failures and warnings may occu
 Any argument supported by `packaging\build_bundle.ps1` can also be passed directly to `build_exe.bat` (note that `build_exe.bat` passes `-Zip` by default). When a step is skipped, the build script verifies up front that the skipped item already exists in `dist/SAFE-T/` from a previous build, preserves it across the PyInstaller rebuild, and verifies full bundle completeness before packaging.
 
 **Incremental / Skip Flags:**
-- `-CodeOnly`: Rebuilds only the application executable and Python code (`mfa_align.py`, `verify_all.py`, `LICENSE`, `README.md`), skipping all external tools, CSVs, MFA Conda packing, and model bundling while preserving and verifying existing bundled assets in `dist/SAFE-T/`. Equivalent to `-SkipMfa -SkipFfmpeg -SkipVlc -SkipCsv -SkipPiperModels -SkipMfaModels -SkipHfTorchModels`.
-- `-SkipPyInstaller`: Skips running PyInstaller (`SAFE-T.exe` / `_internal/`) and only updates bundled tools, models, or archives.
+- `-CodeOnly`: Rebuilds only the application executable and Python code (`mfa_align.py`, `verify_all.py`, `LICENSE`, `README.md`, `USAGE.md`), skipping all external tools, CSVs, stimulus TXT, MFA Conda packing, and model bundling while preserving and verifying existing bundled assets in `dist/SAFE-T/`. Equivalent to `-SkipMfa -SkipFfmpeg -SkipVlc -SkipCsv -SkipStimulus -SkipPiperModels -SkipMfaModels -SkipHfTorchModels`.
+- `-SkipCode`: Skips rebuilding `SAFE-T.exe` / `_internal/` (PyInstaller run skipped) and re-copying core code/doc files (`mfa_align.py`, `verify_all.py`, `LICENSE`, `README.md`, `USAGE.md`).
+- `-SkipPyInstaller`: Skips running PyInstaller (`SAFE-T.exe` / `_internal/`).
 - `-SkipMfa`: Skips packing the Conda MFA environment (`mfa_env.tar`).
 - `-SkipFfmpeg`: Skips locating and bundling `ffmpeg/` (`ffmpeg.exe`, `ffprobe.exe`, DLLs).
 - `-SkipVlc`: Skips locating and bundling `vlc/` (`libvlc.dll`, `libvlccore.dll`, `plugins/`).
 - `-SkipCsv`: Skips re-copying `landmark_identification_ground_truth.csv`, `landmark_identification_phoneme_mapping.csv`, and the landmark info CSV (`-LandmarkInfoFile`).
+- `-SkipStimulus`: Skips re-copying the stimulus sentences TXT file (`-StimulusSentencesFile`).
 - `-SkipPiperModels`: Skips re-copying the Piper TTS `.onnx` and `.onnx.json` voice models (`en_GB-alan-medium.onnx*`, `en_GB-alba-medium.onnx*`).
 - `-SkipMfaModels`: Skips re-copying `pretrained_models/` (`english_mfa.zip` and `english_uk_mfa.dict`).
 - `-SkipHfTorchModels`: Skips running `packaging/prefetch_models.py` (`model_cache/` with WhisperX, `wav2vec2`, and KittenTTS).
@@ -164,6 +166,7 @@ Any argument supported by `packaging\build_bundle.ps1` can also be passed direct
 - `-VlcDir <path>`: Path to the 64-bit VLC installation directory containing `libvlc.dll`.
 - `-FfmpegExe <path>`: Path to `ffmpeg.exe`.
 - `-LandmarkInfoFile <path>`: Path to a `.csv` landmark info file to include in the bundle and zip (CSV only; default: `landmark_identification_mod.csv`).
+- `-StimulusSentencesFile <path>`: Path to a `.txt` stimulus sentences file to place at the root of the bundle and zip (TXT only; default: `Test_data\Stimulus_sentences.txt`).
 
 **Examples:**
 ```bash

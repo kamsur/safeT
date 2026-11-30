@@ -31,11 +31,14 @@ param(
     [string]$FfmpegExe = "",
     [string]$CondaPackExtraArgs = "",
     [string]$LandmarkInfoFile = "landmark_identification_mod.csv",
+    [string]$StimulusSentencesFile = "Test_data\Stimulus_sentences.txt",
     [switch]$SkipPyInstaller,
+    [switch]$SkipCode,
     [switch]$SkipMfa,
     [switch]$SkipFfmpeg,
     [switch]$SkipVlc,
     [switch]$SkipCsv,
+    [switch]$SkipStimulus,
     [switch]$SkipPiperModels,
     [switch]$SkipMfaModels,
     [switch]$SkipHfTorchModels,
@@ -51,14 +54,22 @@ $ProjectRoot = Split-Path -Parent $PSScriptRoot
 Set-Location $ProjectRoot
 $Dist = Join-Path $ProjectRoot "dist\SAFE-T"
 
+if ($CodeOnly -and $SkipCode) {
+    Write-Host "ERROR: Cannot specify both -CodeOnly and -SkipCode." -ForegroundColor Red
+    exit 1
+}
 if ($CodeOnly) {
     $SkipMfa = $true
     $SkipFfmpeg = $true
     $SkipVlc = $true
     $SkipCsv = $true
+    $SkipStimulus = $true
     $SkipPiperModels = $true
     $SkipMfaModels = $true
     $SkipHfTorchModels = $true
+}
+if ($SkipCode) {
+    $SkipPyInstaller = $true
 }
 if ($SkipModels) {
     $SkipPiperModels = $true
@@ -82,8 +93,11 @@ function First-Existing([string[]]$candidates) {
 
 # ---------------------------------------------------------------- locate tools
 Step "Checking build inputs"
-if (-not $Python) { $Python = First-Existing @(".venv\Scripts\python.exe") }
-if (-not $Python) { Fail "Python of the project venv not found. Pass -Python <path>." }
+$needPython = (-not $SkipPyInstaller) -or (-not $SkipHfTorchModels) -or $Verify
+if ($needPython) {
+    if (-not $Python) { $Python = First-Existing @(".venv\Scripts\python.exe") }
+    if (-not $Python) { Fail "Python of the project venv not found. Pass -Python <path>." }
+}
 
 if (-not $SkipMfa) {
     if (-not $Conda) {
@@ -122,7 +136,8 @@ if (-not $SkipFfmpeg) {
 $coreDataFiles = @(
     "mfa_align.py",
     "verify_all.py",
-    "LICENSE"
+    "LICENSE",
+    "USAGE.md"
 )
 $csvFiles = @(
     "landmark_identification_ground_truth.csv",
@@ -142,6 +157,20 @@ if (-not $SkipCsv) {
     }
     $landmarkInfoSource = (Resolve-Path $LandmarkInfoFile).Path
 }
+if ([string]::IsNullOrWhiteSpace($StimulusSentencesFile)) {
+    Fail "StimulusSentencesFile cannot be empty. Provide a .txt file path."
+}
+if ([System.IO.Path]::GetExtension($StimulusSentencesFile) -ine ".txt") {
+    Fail "StimulusSentencesFile must be a .txt file: $StimulusSentencesFile"
+}
+$stimulusFileName = Split-Path -Leaf $StimulusSentencesFile
+$stimulusSource = $null
+if (-not $SkipStimulus) {
+    if (-not (Test-Path $StimulusSentencesFile -PathType Leaf)) {
+        Fail "Required stimulus sentences TXT file missing: $StimulusSentencesFile"
+    }
+    $stimulusSource = (Resolve-Path $StimulusSentencesFile).Path
+}
 $piperModelFiles = @(
     "en_GB-alan-medium.onnx", "en_GB-alan-medium.onnx.json",
     "en_GB-alba-medium.onnx", "en_GB-alba-medium.onnx.json"
@@ -151,7 +180,8 @@ $mfaModelFiles = @(
     "pretrained_models\dictionary\english_uk_mfa.dict"
 )
 
-$dataFiles = @() + $coreDataFiles
+$dataFiles = @()
+if (-not $SkipCode) { $dataFiles += $coreDataFiles }
 if (-not $SkipCsv) { $dataFiles += $csvFiles }
 if (-not $SkipPiperModels) { $dataFiles += $piperModelFiles }
 if (-not $SkipMfaModels) { $dataFiles += $mfaModelFiles }
@@ -161,10 +191,12 @@ foreach ($f in $dataFiles) { if (-not (Test-Path $f)) { Fail "Required file miss
 # Verify that any skipped items already exist in $Dist from a previous build.
 $skippedExpectedInDist = @()
 if ($SkipPyInstaller) { $skippedExpectedInDist += "SAFE-T.exe" }
+if ($SkipCode) { $skippedExpectedInDist += $coreDataFiles + @("README.md") }
 if ($SkipMfa) { $skippedExpectedInDist += "mfa_env.tar" }
 if ($SkipFfmpeg) { $skippedExpectedInDist += "ffmpeg\ffmpeg.exe" }
 if ($SkipVlc) { $skippedExpectedInDist += @("vlc\libvlc.dll", "vlc\libvlccore.dll", "vlc\plugins") }
 if ($SkipCsv) { $skippedExpectedInDist += $csvFiles + @($landmarkInfoFileName) }
+if ($SkipStimulus) { $skippedExpectedInDist += $stimulusFileName }
 if ($SkipPiperModels) { $skippedExpectedInDist += $piperModelFiles }
 if ($SkipMfaModels) { $skippedExpectedInDist += $mfaModelFiles }
 if ($SkipHfTorchModels) { $skippedExpectedInDist += "model_cache\.complete" }
@@ -176,11 +208,16 @@ foreach ($rel in $skippedExpectedInDist) {
     }
 }
 
-Write-Host "Python : $Python"
-Write-Host "Conda  : $(if ($SkipMfa) { '(skipped)' } else { $Conda })"
-Write-Host "VLC    : $(if ($SkipVlc) { '(skipped)' } else { $VlcDir })"
-Write-Host "FFmpeg : $(if ($SkipFfmpeg) { '(skipped)' } else { $FfmpegExe })"
-Write-Host "Landmark Info CSV : $(if ($SkipCsv) { "(skipped; expecting $landmarkInfoFileName)" } else { $landmarkInfoSource })"
+Write-Host "Build Python      : $(if (-not $needPython) { '(not needed)' } else { $Python })"
+Write-Host "Code / PyInstaller: $(if ($SkipCode) { '(skipped; preserving existing SAFE-T.exe & core scripts)' } elseif ($SkipPyInstaller) { 'core scripts only (PyInstaller skipped)' } else { 'rebuild SAFE-T.exe + core scripts' })"
+Write-Host "MFA Conda Env     : $(if ($SkipMfa) { '(skipped)' } else { "$MfaEnvName via $Conda" })"
+Write-Host "VLC               : $(if ($SkipVlc) { '(skipped)' } else { $VlcDir })"
+Write-Host "FFmpeg            : $(if ($SkipFfmpeg) { '(skipped)' } else { $FfmpegExe })"
+Write-Host "HF/Torch Models   : $(if ($SkipHfTorchModels) { '(skipped)' } else { 'prefetch model_cache' })"
+Write-Host "Piper Models      : $(if ($SkipPiperModels) { '(skipped)' } else { 'copy *.onnx/*.onnx.json' })"
+Write-Host "MFA Models        : $(if ($SkipMfaModels) { '(skipped)' } else { 'copy pretrained_models' })"
+Write-Host "Landmark CSVs     : $(if ($SkipCsv) { "(skipped; expecting $landmarkInfoFileName)" } else { "ground_truth, phoneme_mapping, $landmarkInfoSource" })"
+Write-Host "Stimulus TXT      : $(if ($SkipStimulus) { "(skipped; expecting $stimulusFileName)" } else { $stimulusSource })"
 
 # ---------------------------------------------------------------- PyInstaller
 if (-not $SkipPyInstaller) {
@@ -195,6 +232,7 @@ if (-not $SkipPyInstaller) {
     if ($SkipFfmpeg) { $preserveItems += "ffmpeg" }
     if ($SkipVlc) { $preserveItems += "vlc" }
     if ($SkipCsv) { $preserveItems += $csvFiles + @($landmarkInfoFileName) }
+    if ($SkipStimulus) { $preserveItems += $stimulusFileName }
     if ($SkipPiperModels) { $preserveItems += $piperModelFiles }
     if ($SkipMfaModels) { $preserveItems += "pretrained_models" }
 
@@ -224,16 +262,23 @@ if (-not $SkipPyInstaller) {
 if (-not (Test-Path (Join-Path $Dist "SAFE-T.exe"))) { Fail "$Dist\SAFE-T.exe not found." }
 
 # ---------------------------------------------------------------- data files
-Step "Copying data files"
-foreach ($f in $dataFiles) {
-    $target = Join-Path $Dist $f
-    New-Item -ItemType Directory -Force (Split-Path -Parent $target) | Out-Null
-    Copy-Item $f $target -Force
+if ($dataFiles.Count -gt 0 -or (-not $SkipCode) -or (-not $SkipCsv) -or (-not $SkipStimulus)) {
+    Step "Copying data files"
+    foreach ($f in $dataFiles) {
+        $target = Join-Path $Dist $f
+        New-Item -ItemType Directory -Force (Split-Path -Parent $target) | Out-Null
+        Copy-Item $f $target -Force
+    }
+    if (-not $SkipCsv) {
+        Copy-Item $landmarkInfoSource (Join-Path $Dist $landmarkInfoFileName) -Force
+    }
+    if (-not $SkipStimulus) {
+        Copy-Item $stimulusSource (Join-Path $Dist $stimulusFileName) -Force
+    }
+    if (-not $SkipCode) {
+        Copy-Item "packaging\README_DISTRIBUTION.md" (Join-Path $Dist "README.md") -Force
+    }
 }
-if (-not $SkipCsv) {
-    Copy-Item $landmarkInfoSource (Join-Path $Dist $landmarkInfoFileName) -Force
-}
-Copy-Item "packaging\README_DISTRIBUTION.md" (Join-Path $Dist "README.md") -Force
 
 # ---------------------------------------------------------------- FFmpeg
 if (-not $SkipFfmpeg) {
@@ -284,7 +329,7 @@ if (-not $SkipHfTorchModels) {
 
 # ---------------------------------------------------------------- verify bundle completeness
 Step "Verifying bundle contents in $Dist"
-$allBundleRequired = @("SAFE-T.exe", "README.md", "mfa_env.tar", "ffmpeg\ffmpeg.exe", "vlc\libvlc.dll", "vlc\libvlccore.dll", "vlc\plugins", "model_cache\.complete") + $coreDataFiles + $csvFiles + @($landmarkInfoFileName) + $piperModelFiles + $mfaModelFiles
+$allBundleRequired = @("SAFE-T.exe", "README.md", "mfa_env.tar", "ffmpeg\ffmpeg.exe", "vlc\libvlc.dll", "vlc\libvlccore.dll", "vlc\plugins", "model_cache\.complete") + $coreDataFiles + $csvFiles + @($landmarkInfoFileName, $stimulusFileName) + $piperModelFiles + $mfaModelFiles
 foreach ($rel in $allBundleRequired) {
     $full = Join-Path $Dist $rel
     if (-not (Test-Path $full)) {
@@ -295,7 +340,7 @@ Write-Host "All $($allBundleRequired.Count) required bundle items verified prese
 
 if ($Verify) {
     Step "Running functional verification suite on bundle"
-    Invoke-Checked $Python @("verify_all.py", "--bundle", $Dist, "--landmark-info-file", $landmarkInfoFileName)
+    Invoke-Checked $Python @("verify_all.py", "--bundle", $Dist, "--landmark-info-file", $landmarkInfoFileName, "--stimulus-file", $stimulusFileName)
 }
 
 Step "Bundle ready: $Dist"

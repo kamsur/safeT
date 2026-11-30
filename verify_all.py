@@ -48,6 +48,7 @@ REQUIRED_FILES = [
     os.path.join("pretrained_models", "acoustic", "english_mfa.zip"),
     os.path.join("pretrained_models", "dictionary", "english_uk_mfa.dict"),
     "LICENSE",
+    "USAGE.md",
 ]
 
 BUNDLE_REQUIRED_ITEMS = [
@@ -110,20 +111,26 @@ def _configure_bundle_env(bundle_dir: str) -> None:
 
 
 DEFAULT_LANDMARK_INFO_FILE = "landmark_identification_mod.csv"
+DEFAULT_STIMULUS_FILE = os.path.join("Test_data", "Stimulus_sentences.txt")
 
 
 def check_required_files(
     root_dir: str,
     is_bundle: bool,
     landmark_info_file: str = DEFAULT_LANDMARK_INFO_FILE,
+    stimulus_file: str = DEFAULT_STIMULUS_FILE,
 ) -> str:
     if not landmark_info_file or os.path.splitext(landmark_info_file)[1].lower() != ".csv":
         raise ValueError(f"Landmark info file must be a .csv file: {landmark_info_file!r}")
+    if not stimulus_file or os.path.splitext(stimulus_file)[1].lower() != ".txt":
+        raise ValueError(f"Stimulus file must be a .txt file: {stimulus_file!r}")
     landmark_info_name = os.path.basename(landmark_info_file)
+    stimulus_rel = os.path.basename(stimulus_file) if is_bundle else stimulus_file
 
     required_files = list(REQUIRED_FILES)
-    if landmark_info_name not in required_files:
-        required_files.append(landmark_info_name)
+    for extra in (landmark_info_name, stimulus_rel):
+        if extra not in required_files:
+            required_files.append(extra)
 
     missing = []
     for rel in required_files:
@@ -159,10 +166,17 @@ def check_required_files(
     if gt_df.empty or pm_df.empty or li_df.empty:
         raise RuntimeError("One or more landmark CSV files are empty.")
 
+    with open(os.path.join(root_dir, stimulus_rel), "r", encoding="utf-8") as fh:
+        stimulus_lines = [line.strip() for line in fh if line.strip()]
+    if not stimulus_lines:
+        raise RuntimeError(f"Stimulus file '{stimulus_rel}' contains no non-empty lines.")
+
     return (
         f"{len(required_files)} core files OK"
         + (f", {len(BUNDLE_REQUIRED_ITEMS)} bundle items OK" if is_bundle else "")
-        + f" (GT rows={len(gt_df)}, phoneme mappings={len(pm_df)}, {landmark_info_name} rows={len(li_df)})"
+        + f" (GT rows={len(gt_df)}, phoneme mappings={len(pm_df)}, "
+        + f"{landmark_info_name} rows={len(li_df)}, "
+        + f"{os.path.basename(stimulus_rel)} lines={len(stimulus_lines)})"
     )
 
 
@@ -440,6 +454,7 @@ def run_verification(
     mfa_env_name: str = "mfa_env1",
     skip_mfa_align: bool = False,
     landmark_info_file: str = DEFAULT_LANDMARK_INFO_FILE,
+    stimulus_file: str = DEFAULT_STIMULUS_FILE,
 ) -> int:
     is_bundle = bool(bundle_dir) or getattr(sys, "frozen", False)
     if bundle_dir:
@@ -467,6 +482,7 @@ def run_verification(
                 root_dir,
                 is_bundle=is_bundle,
                 landmark_info_file=landmark_info_file,
+                stimulus_file=stimulus_file,
             )
 
         def _step_ffmpeg() -> str:
@@ -572,12 +588,21 @@ def main(argv: list[str] | None = None) -> int:
             f"(default: {DEFAULT_LANDMARK_INFO_FILE})."
         ),
     )
+    parser.add_argument(
+        "--stimulus-file",
+        default=DEFAULT_STIMULUS_FILE,
+        help=(
+            "Filename (or path) of the stimulus sentences TXT to verify "
+            f"(default: {DEFAULT_STIMULUS_FILE}; basename is checked in bundle mode)."
+        ),
+    )
     args = parser.parse_args(argv)
     return run_verification(
         bundle_dir=args.bundle,
         mfa_env_name=args.mfa_env,
         skip_mfa_align=args.skip_mfa_align,
         landmark_info_file=args.landmark_info_file,
+        stimulus_file=args.stimulus_file,
     )
 
 
